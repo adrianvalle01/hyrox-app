@@ -14,7 +14,7 @@ export const EXERCISES = Object.fromEntries([
   // ---------- PUSH ----------
   E('bench_press', { name: 'Bench Press', cat: 'Push', track: 'lift', credit: 'ek', muscles: ['Pectoralis major', 'Triceps', 'Anterior deltoid'],
     steps: ['Lie with eyes under the bar, feet planted, shoulder blades pulled back and down.', 'Grip slightly wider than shoulders, unrack with straight arms over the shoulders.', 'Lower under control to the lower chest, forearms vertical.', 'Press up and slightly back to lockout over the shoulders.'],
-    tips: ['Keep a slight arch and glutes on the bench.', 'Squeeze the bar and drive feet into the floor.', 'Leave 1–3 reps in reserve as prescribed by RPE.'],
+    tips: ['Keep a slight arch and glutes on the bench.', 'Squeeze the bar and drive feet into the floor.', 'Leave 1–3 reps in reserve as set by the effort target.'],
     mistakes: ['Bouncing the bar off the chest.', 'Elbows flared to 90°.', 'Hips lifting off the bench.'] }),
   E('incline_db_press', { name: 'Incline Dumbbell Press', cat: 'Push', track: 'lift', credit: 'ek', muscles: ['Upper pectoralis', 'Anterior deltoid', 'Triceps'],
     steps: ['Set the bench to 30–45°. Kick the dumbbells up to shoulder height.', 'Press up and slightly together until arms are straight.', 'Lower slowly until the dumbbells are level with the upper chest.'],
@@ -69,7 +69,7 @@ export const EXERCISES = Object.fromEntries([
   // ---------- LEGS ----------
   E('back_squat', { name: 'Back Squat', cat: 'Legs', track: 'lift', credit: 'ek', muscles: ['Quadriceps', 'Gluteus maximus', 'Adductors', 'Core'],
     steps: ['Bar on upper back, feet shoulder-width, toes slightly out.', 'Brace, then sit down between the hips to at least parallel.', 'Drive up keeping chest and hips rising together.'],
-    tips: ['RPE 7–8: 2–3 reps left in the tank.', 'Never to failure this cycle.'],
+    tips: ['Effort 7–8: 2–3 reps left in the tank.', 'Never to failure this cycle.'],
     mistakes: ['Knees caving in.', 'Heels lifting.', 'Losing the brace at the bottom.'] }),
   E('rdl', { name: 'Romanian Deadlift', cat: 'Legs', track: 'lift', credit: 'ek', muscles: ['Hamstrings', 'Gluteus maximus', 'Spinal erectors'],
     steps: ['Stand with the bar at the hips, knees soft.', 'Hinge back, sliding the bar down the thighs with a flat back.', 'Stop when hamstrings are stretched (usually mid-shin) and drive hips forward.'],
@@ -146,7 +146,7 @@ export const EXERCISES = Object.fromEntries([
 
   // ---------- RUNNING ----------
   E('run_easy', { name: 'Easy Run / Zone 2', gif: 'run', cat: 'Running', track: 'run', credit: 'orig', muscles: ['Aerobic system', 'Legs'],
-    steps: ['Conversational pace: you can speak in full sentences.', 'RPE 3–4. Nose breathing is a good check.', 'Relaxed shoulders, quick light cadence.'],
+    steps: ['Conversational pace: you can speak in full sentences.', 'Effort 3–4. Nose breathing is a good check.', 'Relaxed shoulders, quick light cadence.'],
     tips: ['If heart rate is available, stay in Zone 2.', 'Slow down on hot Monterrey days — effort, not pace.'], mistakes: ['Running easy days too fast.'] }),
   E('run_intervals', { name: 'Running Intervals', gif: 'run', cat: 'Running', track: 'run', credit: 'orig', muscles: ['Aerobic power', 'Legs'],
     steps: ['10 min easy warm-up + 4 × 20 s strides.', 'Work reps at the prescribed effort; recover by jogging or walking.', '5–8 min easy cool-down.'],

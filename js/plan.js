@@ -174,7 +174,7 @@ function func2(w) {
     17: { rpe: '3–4', note: 'Shake-out only. Two days to race day.', i: [easyRun(15), { ex: 'strides', sets: 4, desc: '4 × 20 s strides', min: 4, rpe: '6', rest: 60 }, S('skierg', 1, 250, null, '4'), WB(1, 10, '4'), { ex: 'mobility', sets: 1, min: 10, rest: 0, desc: '10 min mobility flow' }] },
   }[w];
   return { title: 'Functional 2 · HYROX Conditioning', focus: 'Functional strength, muscular endurance, grip, station technique', rpe: T.rpe, note: T.note,
-    blocks: [{ name: 'Warm-up', note: '5 min easy row/ski + activation (band pull-aparts, glute bridges, inchworms).' }, { name: 'Station conditioning', note: `Target RPE ${T.rpe}. Legs must feel fresh for Saturday.`, items: T.i }] };
+    blocks: [{ name: 'Warm-up', note: '5 min easy row/ski + activation (band pull-aparts, glute bridges, inchworms).' }, { name: 'Station conditioning', note: `Target effort ${T.rpe}. Legs must feel fresh for Saturday.`, items: T.i }] };
 }
 
 /* ---------- SATURDAY: HYROX SIMULATION ---------- */
@@ -208,7 +208,7 @@ const SIM = {
   2: () => sim({ title: 'Station School B', focus: 'Learn stations 5–8', runs: [1], stations: [4, 5, 6, 7], frac: [0.5], loadPct: 0.7, rpe: '6', restMin: 2, blockNote: '4 rounds: 1 km run → station at 50% volume. Practise wall-ball depth and lunge rhythm.' }),
   3: () => sim({ title: 'Transition Practice', focus: 'All 8 stations, short runs, smooth transitions', runs: [0.5], stations: ALL, frac: [0.4], loadPct: 0.8, rpe: '6–7', restMin: 1, blockNote: '8 rounds: 500 m run → station at 40% volume. Rehearse Roxzone: walk in, set up, go.' }),
   4: () => sim({ title: 'Deload Flow', focus: 'Easy movement, technique', runs: [0.5], stations: [0, 2, 4, 7], frac: [0.25], loadPct: 0.6, rpe: '5', restMin: 1, blockNote: '4 rounds: 500 m easy → station at 25% volume.' }),
-  5: () => sim({ title: 'Half Simulation · Front Half', focus: '4 × 1 km + stations 1–4 at race load', runs: [1], stations: [0, 1, 2, 3], frac: [0.75], loadPct: 1, rpe: '7', restMin: 0, blockNote: 'Continuous: 1 km → station at 75% volume, race loads. Controlled RPE 7.' }),
+  5: () => sim({ title: 'Half Simulation · Front Half', focus: '4 × 1 km + stations 1–4 at race load', runs: [1], stations: [0, 1, 2, 3], frac: [0.75], loadPct: 1, rpe: '7', restMin: 0, blockNote: 'Continuous: 1 km → station at 75% volume, race loads. Controlled effort 7.' }),
   6: () => sim({ title: 'Half Simulation · Back Half', focus: '4 × 1 km + stations 5–8 at race load', runs: [1], stations: [4, 5, 6, 7], frac: [0.75], loadPct: 1, rpe: '7', restMin: 0, blockNote: 'Continuous: 1 km → station at 75% volume. Focus on running well off the lunges.' }),
   7: () => sim({ title: '6-Segment Simulation', focus: '6 × 1 km + stations 1–6', runs: [1], stations: [0, 1, 2, 3, 4, 5], frac: [0.75], loadPct: 1, rpe: '7', restMin: 0, blockNote: 'First time combining 6 segments. Even pacing across all runs.' }),
   8: () => sim({ title: 'Deload Simulation', focus: 'Easy technique', runs: [1], stations: [1, 4, 6], frac: [0.5], loadPct: 0.7, rpe: '5–6', restMin: 2, blockNote: '3 rounds: 1 km easy → station at 50% volume.' }),
@@ -219,7 +219,7 @@ const SIM = {
   13: () => sim({ title: 'Race-Pace Back Half', focus: 'Runs 5–8 + stations 5–8 at full volume, race pace', runs: [1], stations: [4, 5, 6, 7], frac: [1], loadPct: 1, rpe: '8', restMin: 0, blockNote: 'Precede with 2 km steady (included in warm-up). The back half is where races are won or lost.' }),
   14: () => sim({ title: 'FULL HYROX SIMULATION', focus: 'All 16 segments, race loads — controlled ~90% effort', runs: [1], stations: ALL, frac: [1], loadPct: 1, rpe: '8', restMin: 0,
     note: 'Three weeks out. Only do the full simulation if you are healthy and recovered — otherwise run the 8 × 1 km + 75% version from Week 11. Not an all-out effort.',
-    blockNote: 'Race order, race loads, controlled pacing (RPE 8, not maximal). Record every split — this sets your race plan.' }),
+    blockNote: 'Race order, race loads, controlled pacing (effort 8, not maximal). Record every split — this sets your race plan.' }),
   15: () => sim({ title: 'Sharpening Simulation', focus: '4 × 1 km at race pace + stations at 50%', runs: [1], stations: [0, 2, 5, 7], frac: [0.5], loadPct: 1, rpe: '7–8', restMin: 0, blockNote: 'Reduced volume, race intensity.' }),
   16: () => sim({ title: 'Taper Primer', focus: '3 × 1 km race pace + short stations', runs: [1], stations: [1, 4, 7], frac: [0.25], loadPct: 1, rpe: '7', restMin: 1, blockNote: 'Short and sharp. Leave feeling better than when you started.' }),
 };
@@ -264,7 +264,7 @@ function strengthSession(type, w) {
   const d = LEGS[w];
   return { title: 'Legs · Lower Strength', focus: 'Lower-body strength without soreness that compromises HYROX work', blocks: [
     { name: 'Warm-up', note: 'Bike 5 min, hip/ankle mobility, ramp-up squats.' },
-    { name: 'Strength · RPE 7–8, 2–3 reps in reserve', note: 'Never train to failure. If Saturday ahead is big, stay at the low end of the RPE.', items: d },
+    { name: 'Strength · effort 7–8, 2–3 reps in reserve', note: 'Never train to failure. If Saturday ahead is big, stay at the low end of the effort range.', items: d },
   ] };
 }
 

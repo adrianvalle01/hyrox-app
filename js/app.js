@@ -186,7 +186,7 @@ function suggestLoad(it, week, excludeKey = S.overlay?.key) {
   const manual = num(S.settings.exerciseWeights[ex]);
   if (!hist.length) {
     if (manual) return { kg: isDeload(week) ? round(manual * 0.85, step) : manual, why: isDeload(week) ? 'Deload: ~85% of your working weight from Settings.' : 'Your working weight from Settings.' };
-    return { kg: null, why: `First time: choose a load you could lift for ~${(hi || 8) + Math.round(rir)} reps (RPE ${it.rpe}).` };
+    return { kg: null, why: `First time: choose a load you could lift for ~${(hi || 8) + Math.round(rir)} reps (effort ${it.rpe}).` };
   }
   const last = hist[0]; const withKg = last.sets.filter((s) => s.kg);
   const top = Math.max(...withKg.map((s) => s.kg)); const topSet = withKg.find((s) => s.kg === top);
@@ -199,7 +199,7 @@ function suggestLoad(it, week, excludeKey = S.overlay?.key) {
   }
   const hitTop = withKg.every((s) => (s.reps || 0) >= (hi || 0));
   if (hitTop && (avgRpe == null || avgRpe <= rpe)) return { kg: top + inc, why: `Last time you hit ${hi} reps on all sets at ${wLabel(top)} → add ${wLabel(inc)}.` };
-  if (avgRpe != null && avgRpe > rpe + 1) return { kg: Math.max(step, top - inc), why: `Last session averaged RPE ${avgRpe.toFixed(1)} (target ${rpe}) → reduce slightly.` };
+  if (avgRpe != null && avgRpe > rpe + 1) return { kg: Math.max(step, top - inc), why: `Last session averaged effort ${avgRpe.toFixed(1)} (target ${rpe}) → reduce slightly.` };
   return { kg: top, why: `Repeat ${wLabel(top)} and add reps toward ${hi}.` };
 }
 
@@ -212,7 +212,7 @@ function baselinePace() {
 }
 function paceGuide(it) {
   const bp = baselinePace();
-  const rpeTxt = { run_easy: 'Conversational effort (RPE 3–4): full sentences possible.', run_intervals: `Hard but controlled (RPE ${it.rpe || 8}): short phrases only; even splits.`, run_compromised: 'Goal race rhythm: controlled RPE 7–8 — settle within 200 m.', strides: 'Fast and relaxed, ~90% speed.' }[it.ex];
+  const rpeTxt = { run_easy: 'Conversational effort (effort 3–4): full sentences possible.', run_intervals: `Hard but controlled (effort ${it.rpe || 8}): short phrases only; even splits.`, run_compromised: 'Goal race rhythm: controlled effort 7–8 — settle within 200 m.', strides: 'Fast and relaxed, ~90% speed.' }[it.ex];
   if (!bp) return { text: `${rpeTxt} Add a 5K or 10K time in Settings to get personal pace targets.`, missing: true };
   const p = bp.p5, f = (a, b) => `${paceLabel(p + a)} – ${paceLabel(p + b)}`;
   let t;
@@ -249,19 +249,31 @@ function todaySession() {
   const w = clamp(p.activeWeek, 1, TOTAL_WEEKS);
   return { s: getSession(w, p.weekday), mode: 'today' };
 }
+function setupSteps() {
+  const st = S.settings;
+  return [
+    { done: !!st.category, label: 'Choose your HYROX category', sub: 'Sets your sled, carry, sandbag and wall-ball weights' },
+    { done: st.startWeight != null, label: 'Add your body weight', sub: 'Starts your progress chart' },
+    { done: !!(st.baseline.fiveK || st.baseline.tenK), label: 'Add a 5K or 10K time', sub: 'Optional · gives you running pace targets' },
+  ];
+}
 function renderToday() {
   const p = S.prog, st = S.settings; const ts = todaySession();
   const dateTxt = formatInTz(p.now, st.tz, { weekday: 'long', month: 'long', day: 'numeric' });
-  const timeTxt = formatInTz(p.now, st.tz, { hour: 'numeric', minute: '2-digit' });
   const wk = p.beforeStart ? 0 : clamp(p.activeWeek, 1, TOTAL_WEEKS); const ph = wk ? phaseOf(wk) : null;
-  const body = currentBody();
-  let html = `<header class="top"><div><div class="eyebrow">${h(dateTxt)} · ${h(timeTxt)}</div><h1>${p.isRaceDay ? 'Race day.' : p.finished ? 'Program complete' : p.beforeStart ? 'Get ready' : `Week ${wk}`}</h1>
-    ${ph ? `<div class="row" style="margin-top:6px"><span class="dot-phase" style="background:${ph.color}"></span><span class="muted small" style="font-weight:650">${h(ph.name)} · Week ${wk} of ${TOTAL_WEEKS}</span></div>` : ''}</div>
-    <div class="countdown" aria-label="Days to HYROX"><b>${Math.max(0, p.daysToRace)}</b><span class="muted small" style="font-weight:700;line-height:1.1">days to<br>HYROX</span></div></header>`;
+  let html = `<header class="top"><div><div class="eyebrow">${h(dateTxt)}</div><h1>${p.isRaceDay ? 'Race day!' : p.finished ? 'Program complete' : p.beforeStart ? 'Get ready' : `Week ${wk}`}</h1>
+    ${ph ? `<div class="row" style="margin-top:6px"><span class="dot-phase" style="background:${ph.color}"></span><span class="muted small" style="font-weight:650">${h(ph.name)}</span></div>` : ''}</div>
+    <div class="countdown" aria-label="Days to HYROX"><b>${Math.max(0, p.daysToRace)}</b><span class="muted small" style="font-weight:700;line-height:1.1">days to<br>race</span></div></header>`;
 
-  if (!st.category) html += `<div class="banner warn" style="margin-bottom:12px"><div><b>Select your HYROX category</b>Station loads (sleds, farmer’s carry, sandbag, wall ball) stay hidden until you choose Men Open, Men Pro or Doubles. <button class="link" data-go="settings">Open Settings</button></div></div>`;
-  if (p.beforeStart && p.nextActivation) html += `<div class="banner" style="margin-bottom:12px"><div><b>Week 1 starts ${h(formatInTz(p.nextActivation, st.tz, { weekday: 'long', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}</b>Unlocks in <span class="tnum" data-countdown="${p.nextActivation.getTime()}">${h(fmtCountdown(p.nextActivation))}</span>. Preview Week 1 below, set your baseline and category now.</div></div>`;
-  if (p.pendingActivation && !p.beforeStart && p.nextActivation) html += `<div class="banner info" style="margin-bottom:12px"><div><b>Week ${p.calendarWeek} unlocks at 9:00 AM</b>In <span class="tnum" data-countdown="${p.nextActivation.getTime()}">${h(fmtCountdown(p.nextActivation))}</span>. You can preview or start Monday’s session early.</div></div>`;
+  const steps = setupSteps();
+  if (!st.setupHidden && steps.slice(0, 2).some((x) => !x.done)) {
+    html += `<section class="panel setup"><div class="row between"><b>Finish setting up</b><button class="link small" data-hide-setup>Hide</button></div>
+      ${steps.map((x) => `<button class="setup-step ${x.done ? 'done' : ''}" data-go="settings"><span class="tick">${x.done ? icon('check') : ''}</span><span class="grow"><span class="t">${h(x.label)}</span><span class="s">${h(x.sub)}</span></span>${x.done ? '' : icon('chev', 'chev')}</button>`).join('')}</section>`;
+  }
+  if (p.nextActivation && (p.beforeStart || p.pendingActivation)) {
+    const wkN = p.beforeStart ? 1 : p.calendarWeek;
+    html += `<p class="note-line">${icon('plan')}<span>Week ${wkN} starts ${h(formatInTz(p.nextActivation, st.tz, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))} · in <span class="tnum" data-countdown="${p.nextActivation.getTime()}">${h(fmtCountdown(p.nextActivation))}</span></span></p>`;
+  }
 
   if (p.finished) {
     html += `<div class="card hero"><div class="eyebrow muted">HYROX · ${h(prettyDate(st.raceISO, true))}</div><h2 style="margin:6px 0">17 weeks done.</h2><p class="muted">All your workouts, runs and measurements remain available in Progress and Plan. Export a backup from Settings to keep them safe.</p><button class="btn dark block" data-go="progress">See progress</button></div>`;
@@ -269,35 +281,25 @@ function renderToday() {
   }
   const s = ts.s; const log = logOf(s); const pct = completion(s, log); const status = sessionStatus(s);
   const isRest = s.type === 'rest';
-  const btnLabel = status === 'done' ? 'View summary' : status === 'active' ? 'Continue workout' : ts.mode === 'preview' ? 'Preview Week 1 · Monday' : ts.mode === 'pending' ? 'Start early' : isRest ? 'Open recovery checklist' : 'Start workout';
+  const directStart = status === 'planned' && ts.mode === 'today';
+  const btnLabel = status === 'done' ? 'See summary' : status === 'active' ? 'Continue workout' : ts.mode === 'preview' ? 'See Monday’s workout' : ts.mode === 'pending' ? 'See workout' : isRest ? 'Open recovery checklist' : 'Start workout';
+  const meta = [durationLabel(s), s.optionalMin ? `+${s.optionalMin} min optional run` : null, `${sessionItems(s).length} exercises`].filter(Boolean).join(' · ');
   html += `<article class="card hero">
-    <div class="row between"><span class="tag">${h(ts.mode === 'today' ? 'Today · ' + DAY_NAMES[s.day] : DAY_NAMES[s.day] + ' · Week ' + s.week)}</span><span class="muted small" style="font-weight:700">${h(TYPE_LABEL[s.type])}</span></div>
-    <h2 style="margin:12px 0 4px;font-size:26px;line-height:1.1">${h(s.title)}</h2>
-    <p class="muted small" style="margin:0 0 14px">${h(s.focus)}</p>
-    <div class="row between" style="align-items:center">
-      <dl class="kv" style="flex:1;margin:0;max-width:220px;font-size:14px"><dt>Duration</dt><dd>${h(durationLabel(s))}</dd>${s.optionalMin ? `<dt>Optional run</dt><dd>+${s.optionalMin} min</dd>` : ''}<dt>Target effort</dt><dd>${h(s.rpe ? 'RPE ' + s.rpe : 'See sets')}</dd></dl>
-      <div class="ring" style="--p:${pct}"><span>${pct}%</span></div>
-    </div>
+    <div class="row between"><span class="tag">${h(ts.mode === 'today' ? 'Today' : DAY_NAMES[s.day] + ' · Week ' + s.week)}</span>${status === 'done' ? '<span class="tag ok-dark">Done ✓</span>' : status === 'active' ? `<span class="muted small" style="font-weight:800">${pct}% done</span>` : ''}</div>
+    <h2 style="margin:12px 0 6px;font-size:28px;line-height:1.1">${h(s.title)}</h2>
+    <p class="muted" style="margin:0;font-weight:600">${h(meta)}</p>
+    ${status === 'active' ? `<div class="bar" style="margin-top:14px"><i style="width:${pct}%"></i></div>` : ''}
     ${s.note ? `<p class="small" style="margin:12px 0 0;font-weight:600">${h(s.note)}</p>` : ''}
-    <button class="btn dark big block" style="margin-top:16px" data-open-session="${s.key}">${icon(status === 'done' ? 'check' : 'play')}${h(btnLabel)}</button>
+    <button class="btn dark big block" style="margin-top:16px" ${directStart ? `data-start-session="${s.key}"` : `data-open-session="${s.key}"`}>${icon(status === 'done' ? 'check' : 'play')}${h(btnLabel)}</button>
+    ${directStart ? `<button class="link small block-link" data-open-session="${s.key}">Preview exercises first</button>` : ''}
   </article>`;
 
-  // week indicator
   const showW = p.beforeStart ? 1 : p.pendingActivation ? p.calendarWeek : wk;
   const ws = getWeek(showW); const trainDays = ws.filter((x) => x.type !== 'rest'); const doneN = trainDays.filter((x) => sessionStatus(x) === 'done').length;
-  html += `<h2>Week ${showW} progress <span class="muted small" style="font-weight:600">${doneN}/${trainDays.length} sessions</span></h2>
+  html += `<h2>This week <span class="muted small" style="font-weight:600">${doneN} of ${trainDays.length} done</span></h2>
     <div class="weekdots">${ws.map((x) => `<button data-open-session="${x.key}" class="${sessionStatus(x)} ${!p.beforeStart && x.week === wk && x.day === p.weekday ? 'today' : ''}" aria-label="${DAY_NAMES[x.day]} ${h(x.title)} ${sessionStatus(x)}">${DAY_SHORT[x.day]}<i></i></button>`).join('')}</div>
-    <div class="bar" style="margin-top:10px"><i style="width:${Math.round((doneN / trainDays.length) * 100)}%"></i></div>`;
-
-  // stats
-  const bfS = bfStartTxt(st); const bfTxt = body.bf != null ? `${body.bf}<small>%</small>` : bfS != null ? `${bfS}<small>%</small>` : '—';
-  html += `<h2>Body & goals</h2><div class="grid3">
-    <div class="stat"><span>Weight</span><b>${body.weight != null ? `${h(toW(body.weight))}<small>${wU()}</small>` : '—'}</b><span class="tiny" style="text-transform:none;letter-spacing:0">${body.weight == null ? 'set in Settings' : body.weightIsStart ? 'starting' : h(prettyDate(body.date))}</span></div>
-    <div class="stat"><span>Body fat</span><b>${bfTxt}</b><span class="tiny" style="text-transform:none;letter-spacing:0">${body.bf != null ? 'latest est.' : bfS != null ? 'starting est.' : 'not recorded'}</span></div>
-    <div class="stat"><span>Target BF</span><b>${st.targetBf != null ? `~${h(st.targetBf)}<small>%</small>` : '—'}</b><span class="tiny" style="text-transform:none;letter-spacing:0">performance first</span></div></div>
-    <p class="muted small" style="margin-top:10px">Keeping muscle and getting faster matter more than a scale number. Log measurements weekly in Progress.</p>
-    <button class="btn block" data-add-body>${icon('plus')}Log body measurement</button>`;
-  if (ph) html += `<h2>Phase focus</h2><div class="panel"><div class="row"><span class="dot-phase" style="background:${ph.color}"></span><b>${h(ph.name)}</b></div><p class="muted small" style="margin:6px 0 0">${h(ph.goal)}</p></div>`;
+    <p class="hint" style="margin-top:8px">Tap a day to see its workout.</p>
+    <div class="spacer"></div><button class="btn block" data-add-body>${icon('plus')}Log your weight</button>`;
   return html;
 }
 function fmtCountdown(date) {
@@ -313,7 +315,7 @@ function renderPlan() {
   const weekSessions = getWeek(w);
   const train = weekSessions.filter((x) => x.type !== 'rest'); const done = train.filter((x) => sessionStatus(x) === 'done').length;
   const totalMin = weekSessions.reduce((a, x) => a + (x.minutes || 0), 0);
-  let html = `<header class="top"><div><div class="eyebrow">17-week periodization</div><h1>Training plan</h1></div></header>
+  let html = `<header class="top"><div><div class="eyebrow">17 weeks</div><h1>Plan</h1></div></header>
     <div class="timeline" aria-hidden="true">${Array.from({ length: TOTAL_WEEKS }, (_, i) => `<i class="${i + 1 === w ? 'cur' : ''}" style="background:${phaseOf(i + 1).color}"></i>`).join('')}</div>
     <div class="chips" role="tablist" aria-label="Weeks">${Array.from({ length: TOTAL_WEEKS }, (_, i) => `<button class="chip ${i + 1 === w ? 'sel' : ''} ${i + 1 === cur && !p.beforeStart ? 'cur' : ''}" data-week="${i + 1}" role="tab" aria-selected="${i + 1 === w}">W${i + 1}${isDeload(i + 1) ? '<small>DL</small>' : ''}</button>`).join('')}</div>
     <div class="panel" style="margin-top:10px">
@@ -332,14 +334,14 @@ function renderPlan() {
       <div class="grow"><div class="t">${h(s.title)}</div><div class="s">${h(prettyDate(iso))} · ${h(durationLabel(s))}${st === 'active' ? ` · <b style="color:var(--warn)">${pct}% in progress</b>` : ''}${isToday ? ' · <b>Today</b>' : ''}</div></div>
       ${icon('chev', 'chev')}</button>`;
   }
-  html += `</div><p class="muted small" style="margin-top:14px">Saturday simulations can exceed 60 minutes: the estimate includes warm-up and cool-down. Weekdays stay near 60 minutes. Tap any session to see details, log it or review it.</p>`;
+  html += `</div><p class="muted small" style="margin-top:14px">Tap a day to see the workout.</p>`;
   return html;
 }
 
 /* ---------------- PROGRESS ---------------- */
 function renderProgress() {
   const tabs = [['body', 'Body'], ['running', 'Running'], ['strength', 'Strength'], ['consistency', 'Consistency']];
-  let html = `<header class="top"><div><div class="eyebrow">Your data</div><h1>Progress</h1></div></header>
+  let html = `<header class="top"><div><h1>Progress</h1></div></header>
     <div class="seg" role="tablist">${tabs.map(([k, l]) => `<button class="${S.progressTab === k ? 'sel' : ''}" data-ptab="${k}" role="tab" aria-selected="${S.progressTab === k}">${l}</button>`).join('')}</div>`;
   html += { body: progBody, running: progRunning, strength: progStrength, consistency: progConsistency }[S.progressTab]();
   return html;
@@ -353,7 +355,7 @@ function progBody() {
   const lean = [startPt, ...pts].filter((x) => x.weight != null && x.bf != null).map((x) => ({ x: x.x, y: toW(x.weight * (1 - x.bf / 100)) }));
   const waist = pts.filter((x) => x.waist != null).map((x) => ({ x: x.x, y: x.waist }));
   return `<div class="spacer"></div>
-    <div class="banner info"><div><b>Performance first</b>Aim for a slow, steady change (roughly 0.25–0.5% of body weight per week at most) while strength and running improve. Rising estimated lean mass = muscle preserved. There is no mandatory target weight.</div></div>
+    <p class="note-line">Slow and steady: aim to lose at most 0.5% of body weight a week, while keeping your strength and speed.</p>
     <div class="spacer"></div>
     <div class="grid3"><div class="stat"><span>Weight</span><b>${b.weight != null ? `${h(toW(b.weight))}<small>${wU()}</small>` : '—'}</b></div><div class="stat"><span>Body fat</span><b>${b.bf ?? bfStartTxt(st) ?? '—'}${b.bf != null || bfStartTxt(st) != null ? '<small>%</small>' : ''}</b></div><div class="stat"><span>Target</span><b>${st.targetBf != null ? `~${h(st.targetBf)}<small>%</small>` : '—'}</b></div></div>
     <div class="spacer"></div><button class="btn primary block" data-add-body>${icon('plus')}Add measurement</button>
@@ -380,7 +382,7 @@ function progRunning() {
       <dl class="kv" style="margin-top:10px"><dt>5K time</dt><dd>${b.fiveK ? fmtClock(b.fiveK) : '<span class="muted">Not yet recorded</span>'}</dd><dt>10K time</dt><dd>${b.tenK ? fmtClock(b.tenK) : '<span class="muted">Not yet recorded</span>'}</dd>
       <dt>Weekly mileage</dt><dd>${b.weeklyKm ? `${toD(b.weeklyKm)} ${dU()}` : '<span class="muted">Not yet recorded</span>'}</dd><dt>Experience</dt><dd>${b.experience ? h(b.experience) : '<span class="muted">Not yet recorded</span>'}</dd>
       ${bp ? `<dt>Easy pace target</dt><dd>${paceLabel(bp.p5 + 60)}–${paceLabel(bp.p5 + 90).split(' ')[0]}</dd><dt>HYROX run target</dt><dd>${paceLabel(bp.p5 + 25)}–${paceLabel(bp.p5 + 45).split(' ')[0]}</dd>` : ''}</dl>
-      ${bp ? '' : '<p class="hint">Without a baseline, sessions use RPE / talk-test guidance. A 5K time trial in Week 1 is a good way to set it.</p>'}</div>
+      ${bp ? '' : '<p class="hint">Without a baseline, sessions use effort / talk-test guidance. A 5K time trial in Week 1 is a good way to set it.</p>'}</div>
     <div class="spacer"></div>
     <div class="grid3"><div class="stat"><span>Total</span><b>${toD(totalKm) ?? 0}<small>${dU()}</small></b></div><div class="stat"><span>Runs</span><b>${S.runs.length}</b></div><div class="stat"><span>This week</span><b>${weekKm[clamp((S.prog.activeWeek || 1), 1, TOTAL_WEEKS) - 1].y.toFixed(1)}<small>${dU()}</small></b></div></div>
     <div class="spacer"></div><button class="btn primary block" data-add-run>${icon('plus')}Log a run</button>
@@ -388,7 +390,7 @@ function progRunning() {
     <h2>Weekly running volume</h2><div class="panel">${S.runs.length ? barChart(weekKm, { fmt: (v) => (Math.round(v * 10) / 10).toString(), aria: 'Weekly running volume' }) : barChart([], { empty: 'No runs recorded yet' })}<div class="legend"><span><i class="sw s0"></i>Training week</span><span><i class="sw" style="background:var(--info)"></i>Deload week</span></div></div>
     <h2>Average pace by type</h2><div class="panel">${lineChart(paceSeries, { fmt: fmtP, invert: true, aria: 'Average pace per week', empty: 'Log runs with distance and time to see pace trends' })}<p class="hint">min/${dU()} — higher on the chart = faster.</p></div>
     <h2>Interval performance</h2><div class="panel">${lineChart([{ label: 'Avg rep pace', points: intervals }], { fmt: fmtP, invert: true, aria: 'Interval rep pace', empty: 'Finish a Tuesday interval session to track rep pace' })}</div>
-    <h2>Run log</h2>${S.runs.length ? `<div class="list">${S.runs.map((r) => `<div class="li"><div class="badge">${icon('run')}</div><div class="grow"><div class="t">${h(RUN_TYPES[r.type] || r.type)} · ${r.distanceKm ? `${toD(r.distanceKm)} ${dU()}` : '—'}</div><div class="s">${h(prettyDate(r.date, true))} · ${r.durationSec ? fmtClock(r.durationSec) : '—'} · ${paceLabel(r.distanceKm && r.durationSec ? r.durationSec / r.distanceKm : null)}${r.hr ? ` · ${r.hr} bpm` : ''}${r.rpe ? ` · RPE ${r.rpe}` : ''}${r.intervals ? `<br>${h(r.intervals)}` : ''}${r.notes ? `<br>${h(r.notes)}` : ''}</div></div><button class="icon-btn" data-del-run="${r.id}" aria-label="Delete run">${icon('trash')}</button></div>`).join('')}</div>` : '<p class="muted">No runs recorded yet.</p>'}`;
+    <h2>Run log</h2>${S.runs.length ? `<div class="list">${S.runs.map((r) => `<div class="li"><div class="badge">${icon('run')}</div><div class="grow"><div class="t">${h(RUN_TYPES[r.type] || r.type)} · ${r.distanceKm ? `${toD(r.distanceKm)} ${dU()}` : '—'}</div><div class="s">${h(prettyDate(r.date, true))} · ${r.durationSec ? fmtClock(r.durationSec) : '—'} · ${paceLabel(r.distanceKm && r.durationSec ? r.durationSec / r.distanceKm : null)}${r.hr ? ` · ${r.hr} bpm` : ''}${r.rpe ? ` · effort ${r.rpe}` : ''}${r.intervals ? `<br>${h(r.intervals)}` : ''}${r.notes ? `<br>${h(r.notes)}` : ''}</div></div><button class="icon-btn" data-del-run="${r.id}" aria-label="Delete run">${icon('trash')}</button></div>`).join('')}</div>` : '<p class="muted">No runs recorded yet.</p>'}`;
 }
 function progStrength() {
   const ex = S.strengthEx; const hist = exerciseHistory(ex).slice().reverse();
@@ -414,7 +416,7 @@ function progConsistency() {
 function renderLibrary() {
   const q = S.libQ.trim().toLowerCase();
   const list = Object.values(EXERCISES).filter((e) => (S.libCat === 'All' || e.cat === S.libCat) && (!q || e.name.toLowerCase().includes(q) || e.muscles.join(' ').toLowerCase().includes(q)));
-  return `<header class="top"><div><div class="eyebrow">${Object.keys(EXERCISES).length} exercises · animated demos</div><h1>Exercise library</h1></div></header>
+  return `<header class="top"><div><div class="eyebrow">${Object.keys(EXERCISES).length} exercises</div><h1>Exercises</h1></div></header>
     <input class="in" type="search" id="lib-q" placeholder="Search exercise or muscle" value="${h(S.libQ)}" autocomplete="off">
     <div class="chips" style="margin-top:10px">${['All', ...CATEGORIES].map((c) => `<button class="chip ${S.libCat === c ? 'sel' : ''}" data-libcat="${h(c)}">${h(c)}</button>`).join('')}</div>
     <div class="list" style="margin-top:8px">${list.map((e) => `<button class="li lib-item" data-ex="${e.id}"><div class="badge">${h(e.cat.slice(0, 2).toUpperCase())}</div><div class="grow"><div class="t">${h(e.name)}</div><div class="s">${h(e.cat)} · ${h(e.muscles.slice(0, 3).join(', '))}</div></div>${icon('film', 'chev')}</button>`).join('') || '<div class="li muted">No matches</div>'}</div>
@@ -450,50 +452,44 @@ const fmtSetShort = (e, s) => (e.track === 'lift' ? `${toW(s.kg) ?? '?'}×${s.re
 function renderSettings() {
   const st = S.settings; const cat = st.category; const loads = cat ? { ...CATEGORY_LOADS[cat], ...(st.customLoads[cat] || {}) } : null;
   const b = st.baseline;
-  const notifState = !('Notification' in window) ? 'unsupported' : Notification.permission;
-  return `<header class="top"><div><div class="eyebrow">Personalize</div><h1>Settings</h1></div></header>
-  <h2>Competition</h2><div class="panel stack">
-    <label class="f"><span>HYROX category</span><select class="in" data-set="category"><option value="">Not selected</option>${Object.entries(CATEGORY_LOADS).map(([k, v]) => `<option value="${k}" ${cat === k ? 'selected' : ''}>${h(v.label)}</option>`).join('')}</select></label>
-    ${cat ? `${CATEGORY_LOADS[cat].note ? `<p class="hint">${h(CATEGORY_LOADS[cat].note)}</p>` : ''}<div class="form-grid">${Object.entries(LOAD_KEYS).map(([k, l]) => `<label class="f"><span>${h(l)} (kg)</span><input class="in" inputmode="decimal" data-load="${k}" value="${h(loads[k])}"></label>`).join('')}</div>
-      <p class="hint">Defaults are the standard ${h(CATEGORY_LOADS[cat].label)} loads (wall-ball target ${h(loads.wbTarget)}). HYROX can update standards between seasons — confirm with your event’s rulebook and edit here if needed.</p>` : '<div class="banner warn"><div>No category selected. Station loads are hidden until you choose one.</div></div>'}
-    <div class="form-grid"><label class="f"><span>Race date</span><input class="in" type="date" data-set="raceISO" value="${h(st.raceISO)}"></label><label class="f"><span>Training start (Monday)</span><input class="in" type="date" data-set="startISO" value="${h(st.startISO)}"></label></div>
+  const notifState = !('Notification' in window) ? 'not available' : Notification.permission;
+  const bfVal = st.startBfLow != null ? (st.startBfHigh != null && st.startBfHigh !== st.startBfLow ? `${st.startBfLow}-${st.startBfHigh}` : `${st.startBfLow}`) : '';
+  const more = (title, sub, body, open = false) => `<details class="more" ${open ? 'open' : ''}><summary><span class="grow"><span class="t">${h(title)}</span>${sub ? `<span class="s">${h(sub)}</span>` : ''}</span>${icon('chev', 'chev')}</summary><div class="more-body">${body}</div></details>`;
+  return `<header class="top"><div><h1>Settings</h1></div></header>
+  <h2>The basics</h2><div class="panel stack">
+    <label class="f"><span>HYROX category</span><select class="in" data-set="category"><option value="">Choose…</option>${Object.entries(CATEGORY_LOADS).map(([k, v]) => `<option value="${k}" ${cat === k ? 'selected' : ''}>${h(v.label)}</option>`).join('')}</select></label>
+    <div class="form-grid">
+      <label class="f"><span>Body weight (${wU()})</span><input class="in" inputmode="decimal" placeholder="e.g. 80" data-setw="startWeight" value="${h(toW(st.startWeight))}"></label>
+      <label class="f"><span>Body fat now (%)</span><input class="in" inputmode="decimal" placeholder="e.g. 16" data-bf-start value="${h(bfVal)}"></label>
+      <label class="f"><span>Goal body fat (%)</span><input class="in" inputmode="decimal" placeholder="e.g. 12" data-setn="targetBf" value="${h(st.targetBf)}"></label>
+      <label class="f"><span>Height (cm)</span><input class="in" inputmode="decimal" placeholder="e.g. 180" data-setn="heightCm" value="${h(st.heightCm)}"></label>
+    </div>
   </div>
-  <h2>Training week</h2><div class="panel stack">
-    <label class="f"><span>Week selection</span><select class="in" data-set="weekMode"><option value="auto" ${st.weekMode === 'auto' ? 'selected' : ''}>Automatic — Monday 9:00 AM ${h(st.tz)}</option><option value="manual" ${st.weekMode === 'manual' ? 'selected' : ''}>Manual override</option></select></label>
-    ${st.weekMode === 'manual' ? `<label class="f"><span>Active week</span><select class="in" data-set="manualWeek">${Array.from({ length: TOTAL_WEEKS }, (_, i) => `<option value="${i + 1}" ${Number(st.manualWeek) === i + 1 ? 'selected' : ''}>Week ${i + 1} · ${h(phaseOf(i + 1).name)}</option>`).join('')}</select></label>` : `<p class="hint">Currently: ${S.prog.beforeStart ? 'before Week 1' : `Week ${clamp(S.prog.activeWeek, 1, TOTAL_WEEKS)}`}. ${S.prog.nextActivation ? `Next activation ${h(formatInTz(S.prog.nextActivation, st.tz, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }))}.` : ''}</p>`}
-  </div>
-  <h2>Body & goals</h2><div class="panel"><div class="form-grid">
-    <label class="f"><span>Starting weight (${wU()})</span><input class="in" inputmode="decimal" data-setw="startWeight" value="${h(toW(st.startWeight))}"></label>
-    <label class="f"><span>Target body fat (%)</span><input class="in" inputmode="decimal" data-setn="targetBf" value="${h(st.targetBf)}"></label>
-    <label class="f"><span>Start body fat low (%)</span><input class="in" inputmode="decimal" data-setn="startBfLow" value="${h(st.startBfLow)}"></label>
-    <label class="f"><span>Start body fat high (%)</span><input class="in" inputmode="decimal" data-setn="startBfHigh" value="${h(st.startBfHigh)}"></label>
-    <label class="f"><span>Height (cm)</span><input class="in" inputmode="decimal" data-setn="heightCm" value="${h(st.heightCm)}"></label></div></div>
-  <h2>Running baseline</h2><div class="panel"><div class="form-grid">
-    <label class="f"><span>5K time (mm:ss)</span><input class="in" inputmode="decimal" placeholder="Not yet recorded" data-base-time="fiveK" value="${b.fiveK ? fmtClock(b.fiveK) : ''}"></label>
-    <label class="f"><span>10K time (mm:ss)</span><input class="in" inputmode="decimal" placeholder="Not yet recorded" data-base-time="tenK" value="${b.tenK ? fmtClock(b.tenK) : ''}"></label>
-    <label class="f"><span>Weekly mileage (${dU()})</span><input class="in" inputmode="decimal" placeholder="Not yet recorded" data-base-num="weeklyKm" value="${b.weeklyKm != null ? toD(b.weeklyKm) : ''}"></label>
-    <label class="f"><span>Running experience</span><input class="in" placeholder="Not yet recorded" data-base-text="experience" value="${h(b.experience)}"></label></div>
-    <p class="hint">Used to personalise run pace targets. Leave blank if unknown — sessions fall back to RPE guidance.</p></div>
-  <h2>Exercise working weights</h2><div class="panel"><p class="hint" style="margin-top:0">Optional starting points before you have logged history. After that, suggestions come from your logged sets.</p><div class="form-grid" style="margin-top:10px">
-    ${KEY_LIFTS.map((k) => `<label class="f"><span>${h(EXERCISES[k].name)} (${wU()})</span><input class="in" inputmode="decimal" placeholder="—" data-exw="${k}" value="${st.exerciseWeights[k] != null ? h(toW(st.exerciseWeights[k])) : ''}"></label>`).join('')}</div></div>
-  <h2>Preferences</h2><div class="panel stack">
-    <div class="form-grid"><label class="f"><span>Weight unit</span><select class="in" data-unit="weight"><option value="kg" ${wU() === 'kg' ? 'selected' : ''}>kg</option><option value="lb" ${wU() === 'lb' ? 'selected' : ''}>lb</option></select></label>
-    <label class="f"><span>Distance / pace</span><select class="in" data-unit="distance"><option value="km" ${dU() === 'km' ? 'selected' : ''}>km · min/km</option><option value="mi" ${dU() === 'mi' ? 'selected' : ''}>mi · min/mi</option></select></label></div>
-    <label class="f"><span>Theme</span><select class="in" data-set="theme"><option value="dark" ${st.theme === 'dark' ? 'selected' : ''}>Dark</option><option value="light" ${st.theme === 'light' ? 'selected' : ''}>Light</option><option value="auto" ${st.theme === 'auto' ? 'selected' : ''}>Match system</option></select></label>
-    <div class="row between"><div><b>Week-start notification</b><p class="hint" style="margin:2px 0 0">Shown when a new week activates while the app is open, or the next time you open it. Permission: ${h(notifState)}. On iPhone this requires the app to be added to the Home Screen (iOS 16.4+).</p></div><label class="switch"><input type="checkbox" id="notif" ${st.notifications ? 'checked' : ''}><i></i></label></div>
-  </div>
-  <h2>Data</h2><div class="panel stack">
-    <p class="small muted" style="margin:0">Stored on this device in IndexedDB: ${S.logs.size} workouts, ${S.runs.length} runs, ${S.body.length} measurements.</p>
-    <button class="btn block" id="export">Export backup (JSON)</button>
-    <label class="btn block" for="import-file" style="cursor:pointer">Import backup (JSON)</label><input type="file" id="import-file" accept="application/json,.json" class="sr">
-    <button class="btn danger block" id="wipe">${icon('trash')}Delete all data</button>
-  </div>
-  <h2>Testing</h2><div class="panel stack">
-    <label class="f"><span>Simulated date & time (${h(st.tz)})</span><input class="in" type="datetime-local" id="sim-now" value="${h(st.simNow ? st.simNow.slice(0, 16) : '')}"></label>
-    <p class="hint">Lets you test week transitions (e.g. Monday 08:59 → 09:00). Leave empty for the real clock. You can also add <code>?now=2027-01-04T09:00:00-06:00</code> to the URL.</p>
-    ${st.simNow ? '<button class="btn block" id="sim-clear">Use real clock</button>' : ''}
-  </div>
-  <p class="muted tiny center" style="margin-top:20px">HYROX Training · v1.0 · Offline-ready PWA<br>Time zone: ${h(st.tz)}</p>`;
+  <h2>Running</h2><div class="panel"><div class="form-grid">
+    <label class="f"><span>Best recent 5K</span><input class="in" inputmode="decimal" placeholder="mm:ss" data-base-time="fiveK" value="${b.fiveK ? fmtClock(b.fiveK) : ''}"></label>
+    <label class="f"><span>Best recent 10K</span><input class="in" inputmode="decimal" placeholder="mm:ss" data-base-time="tenK" value="${b.tenK ? fmtClock(b.tenK) : ''}"></label></div>
+    <p class="hint">Gives you pace targets for runs. Leave empty if you don’t know: runs will use effort instead.</p></div>
+
+  <h2>More</h2>
+  ${more('Station weights', cat ? CATEGORY_LOADS[cat].label : 'Choose a category first', cat ? `${CATEGORY_LOADS[cat].note ? `<p class="hint" style="margin-top:0">${h(CATEGORY_LOADS[cat].note)}</p>` : ''}<div class="form-grid">${Object.entries(LOAD_KEYS).map(([k, l]) => `<label class="f"><span>${h(l)} (kg)</span><input class="in" inputmode="decimal" data-load="${k}" value="${h(loads[k])}"></label>`).join('')}</div>
+      <p class="hint">Standard ${h(CATEGORY_LOADS[cat].label)} weights (wall-ball target ${h(loads.wbTarget)}). Check your event’s rulebook and change them if needed.</p>` : '<p class="hint" style="margin-top:0">Pick your category in The basics to see these.</p>')}
+  ${more('Starting lift weights', 'Optional, for your first week', `<p class="hint" style="margin-top:0">Only used until you’ve logged a lift. After that, the app suggests weights from your own sets.</p><div class="form-grid" style="margin-top:10px">
+    ${KEY_LIFTS.map((k) => `<label class="f"><span>${h(EXERCISES[k].name)} (${wU()})</span><input class="in" inputmode="decimal" placeholder="—" data-exw="${k}" value="${st.exerciseWeights[k] != null ? h(toW(st.exerciseWeights[k])) : ''}"></label>`).join('')}</div>`)}
+  ${more('Dates & training week', `Race ${prettyDate(st.raceISO, true)}`, `<div class="form-grid"><label class="f"><span>Race date</span><input class="in" type="date" data-set="raceISO" value="${h(st.raceISO)}"></label><label class="f"><span>Training start (Monday)</span><input class="in" type="date" data-set="startISO" value="${h(st.startISO)}"></label></div>
+    <div class="spacer"></div><label class="f"><span>Which week am I in?</span><select class="in" data-set="weekMode"><option value="auto" ${st.weekMode === 'auto' ? 'selected' : ''}>Automatic (new week every Monday 9:00 AM)</option><option value="manual" ${st.weekMode === 'manual' ? 'selected' : ''}>Let me pick</option></select></label>
+    ${st.weekMode === 'manual' ? `<div class="spacer"></div><label class="f"><span>Current week</span><select class="in" data-set="manualWeek">${Array.from({ length: TOTAL_WEEKS }, (_, i) => `<option value="${i + 1}" ${Number(st.manualWeek) === i + 1 ? 'selected' : ''}>Week ${i + 1} · ${h(phaseOf(i + 1).name)}</option>`).join('')}</select></label>` : `<p class="hint">Now: ${S.prog.beforeStart ? 'before Week 1' : `Week ${clamp(S.prog.activeWeek, 1, TOTAL_WEEKS)}`}.${S.prog.nextActivation ? ` Next week starts ${h(formatInTz(S.prog.nextActivation, st.tz, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}.` : ''}</p>`}`)}
+  ${more('Units & look', `${wU()} · ${dU()} · ${st.theme === 'auto' ? 'match phone' : st.theme}`, `<div class="form-grid"><label class="f"><span>Weight</span><select class="in" data-unit="weight"><option value="kg" ${wU() === 'kg' ? 'selected' : ''}>kg</option><option value="lb" ${wU() === 'lb' ? 'selected' : ''}>lb</option></select></label>
+    <label class="f"><span>Distance</span><select class="in" data-unit="distance"><option value="km" ${dU() === 'km' ? 'selected' : ''}>km</option><option value="mi" ${dU() === 'mi' ? 'selected' : ''}>miles</option></select></label></div>
+    <div class="spacer"></div><label class="f"><span>Theme</span><select class="in" data-set="theme"><option value="dark" ${st.theme === 'dark' ? 'selected' : ''}>Dark</option><option value="light" ${st.theme === 'light' ? 'selected' : ''}>Light</option><option value="auto" ${st.theme === 'auto' ? 'selected' : ''}>Match my phone</option></select></label>
+    <div class="spacer"></div><div class="row between"><div><b>New-week alert</b><p class="hint" style="margin:2px 0 0">Shows when a new week starts while the app is open, or next time you open it. Needs the app on your Home Screen. Permission: ${h(notifState)}.</p></div><label class="switch"><input type="checkbox" id="notif" ${st.notifications ? 'checked' : ''}><i></i></label></div>`)}
+  ${more('Backup', `${S.logs.size} workout${S.logs.size === 1 ? '' : 's'} saved on this phone`, `<p class="hint" style="margin-top:0">Your data lives only on this phone. Save a backup now and then to Files or iCloud.</p><div class="stack" style="margin-top:10px">
+    <button class="btn block" id="export">Save a backup</button>
+    <label class="btn block" for="import-file" style="cursor:pointer">Restore from a backup</label><input type="file" id="import-file" accept="application/json,.json" class="sr">
+    <button class="btn danger block" id="wipe">${icon('trash')}Delete all data</button></div>`)}
+  ${more('Testing', st.simNow ? 'Simulated time is on' : 'Pretend it’s another date', `<label class="f"><span>Simulated date & time</span><input class="in" type="datetime-local" id="sim-now" value="${h(st.simNow ? st.simNow.slice(0, 16) : '')}"></label>
+    <p class="hint">For trying out week changes. Leave empty to use the real clock.</p>
+    ${st.simNow ? '<div class="spacer"></div><button class="btn block" id="sim-clear">Use real clock</button>' : ''}`, !!st.simNow)}
+  <p class="muted tiny center" style="margin-top:24px">HYROX Training · works offline</p>`;
 }
 
 /* =========================================================
@@ -506,30 +502,38 @@ function openSession(key) {
   drawOverlay();
 }
 function closeOverlay() { S.overlay = null; $('#overlay-root').innerHTML = ''; clearInterval(overlayTimer); stopRest(); document.body.style.overflow = ''; render(); }
+function itemDone(it, log) { const en = log?.items[it.key]; return !!en && en.sets.filter((x) => x && x.done).length >= (it.sets || 1); }
+function firstOpenItem(s, log) { const it = sessionItems(s).find((x) => !itemDone(x, log)); return it ? it.key : null; }
 function drawOverlay(keepScroll = false) {
   const o = S.overlay; if (!o) return; const s = o.s; const log = logOf(s);
   const root = $('#overlay-root'); const prev = root.firstElementChild; const sc = keepScroll && prev ? prev.scrollTop : 0;
   const status = sessionStatus(s); const pct = completion(s, log);
-  const active = status === 'active';
+  const active = status === 'active'; const editing = active || !!o.edit;
+  if (editing && o.cur === undefined) o.cur = firstOpenItem(s, log);
   const date = sessionDate(s);
+  const doneSets = setsDone(log), planned = plannedSets(s);
   let html = `<div class="overlay ${keepScroll ? '' : 'anim'}" id="ov"><div class="ov-inner">
-    <div class="ov-bar"><button class="icon-btn" data-ov-close aria-label="Back">${icon('back')}</button><div class="title">${h(s.title)}</div>${active ? `<span class="timer" id="ov-timer">${fmtClock((now().getTime() - new Date(log.startedAt).getTime()) / 1000)}</span>` : ''}</div>
-    <div class="eyebrow">Week ${s.week} · ${h(DAY_NAMES[s.day])} ${h(prettyDate(date))} · ${h(s.phase)}</div>
-    <h1 style="font-size:28px">${h(s.title)}</h1>
-    <p class="muted" style="margin:6px 0 10px">${h(s.focus)}</p>
-    <div class="row wrap" style="gap:6px"><span class="tag">${h(durationLabel(s))}</span>${s.optionalMin ? `<span class="tag ghost">+${s.optionalMin} min optional</span>` : ''}${s.rpe ? `<span class="tag ghost">RPE ${h(s.rpe)}</span>` : ''}${status === 'done' ? '<span class="tag ok">Completed</span>' : active ? '<span class="tag warn">In progress</span>' : ''}</div>
-    ${s.note ? `<div class="banner warn" style="margin-top:12px"><div>${h(s.note)}</div></div>` : ''}
-    ${s.minutesLow ? `<p class="hint">Estimated duration includes ~12 min warm-up and ~10 min cool-down, assuming ~5:30/km runs. Longer than a weekday session by design — don’t compress it.</p>` : ''}
-    ${log ? `<div class="row" style="margin-top:12px"><div class="bar" style="flex:1"><i style="width:${pct}%"></i></div><b class="tnum small">${pct}%</b></div>` : ''}`;
+    <div class="ov-bar"><button class="icon-btn" data-ov-close aria-label="Back">${icon('back')}</button><div class="title">${h(s.title)}</div>${active ? `<span class="timer" id="ov-timer">${fmtClock((now().getTime() - new Date(log.startedAt).getTime()) / 1000)}</span>` : ''}</div>`;
+  if (editing) {
+    html += `<div class="ov-progress"><div class="row between small"><b>${doneSets} of ${planned} sets done</b><span class="muted">${pct}%</span></div><div class="bar"><i style="width:${pct}%"></i></div></div>
+      ${s.note ? `<p class="note-line">${h(s.note)}</p>` : ''}`;
+  } else {
+    html += `<div class="eyebrow">${h(DAY_NAMES[s.day])} ${h(prettyDate(date))} · Week ${s.week}</div>
+      <h1 style="font-size:28px">${h(s.title)}</h1>
+      <p class="muted" style="margin:6px 0 0;font-weight:600">${h([durationLabel(s), s.optionalMin ? `+${s.optionalMin} min optional run` : null].filter(Boolean).join(' · '))}${status === 'done' ? ' · <span style="color:var(--ok)">Done ✓</span>' : ''}</p>
+      ${s.note ? `<p class="note-line">${h(s.note)}</p>` : ''}
+      ${s.minutesLow && status !== 'done' ? `<p class="hint">Long session by design: the time includes warm-up and cool-down. Don’t rush it.</p>` : ''}`;
+  }
   if (status === 'done' && !o.edit) html += summaryHtml(s, log);
   else {
+    if (!editing) html += `<p class="hint" style="margin-top:14px">Tap an exercise to see how to do it.</p>`;
     for (const b of s.blocks) {
       html += `<div class="block-h"><h3>${h(b.name)}</h3>${b.note ? `<p>${h(b.note)}</p>` : ''}</div>`;
-      for (const it of b.items || []) html += itemCard(s, it, log);
+      for (const it of b.items || []) html += itemCard(s, it, log, o.cur === it.key);
     }
   }
   html += `</div>`;
-  if (status === 'done' && !o.edit) html += `<div class="sticky-foot"><div class="grid2"><button class="btn" id="edit-log">Edit log</button><button class="btn primary" data-ov-close>Done</button></div></div>`;
+  if (status === 'done' && !o.edit) html += `<div class="sticky-foot"><div class="grid2"><button class="btn" id="edit-log">Edit</button><button class="btn primary" data-ov-close>Close</button></div></div>`;
   else if (active) html += `<div class="sticky-foot"><div><button class="btn primary big block" id="finish">${icon('check')}Finish workout</button></div></div>`;
   else if (o.edit) html += `<div class="sticky-foot"><div><button class="btn primary big block" id="finish">${icon('check')}Save changes</button></div></div>`;
   else html += `<div class="sticky-foot"><div><button class="btn primary big block" id="start">${icon('play')}${s.type === 'rest' ? 'Start recovery checklist' : 'Start workout'}</button></div></div>`;
@@ -540,16 +544,24 @@ function drawOverlay(keepScroll = false) {
   clearInterval(overlayTimer);
   if (active) overlayTimer = setInterval(() => { const t = $('#ov-timer'); const l = logOf(s); if (t && l) t.textContent = fmtClock((now().getTime() - new Date(l.startedAt).getTime()) / 1000); }, 1000);
 }
+function scrollToItem(key) {
+  const el = key && $(`[data-item="${key}"]`); const ov = $('#ov'); if (!el || !ov) return;
+  const top = el.getBoundingClientRect().top - ov.getBoundingClientRect().top + ov.scrollTop - 76;
+  ov.scrollTo({ top, behavior: 'smooth' });
+}
 
+function targetText(s, it) {
+  const e = EXERCISES[it.ex];
+  if (it.desc) return it.desc;
+  if (it.km) return `${it.km} km`;
+  if (it.m != null) return `${it.sets > 1 ? it.sets + ' × ' : ''}${it.m} m`;
+  if (it.sec) return `${it.sets} × ${it.sec} s`;
+  if (it.reps) return `${it.sets} × ${it.reps}${/^\d|–/.test(it.reps) && !/pass|rep|each|side|leg/.test(it.reps) ? (e.unit ? ' ' + e.unit : ' reps') : ''}`;
+  return `${it.sets} set${it.sets > 1 ? 's' : ''}`;
+}
 function targetTags(s, it) {
-  const e = EXERCISES[it.ex]; const t = [];
-  if (it.desc) t.push(it.desc);
-  else if (it.km) t.push(`${it.km} km`);
-  else if (it.m != null) t.push(`${it.sets > 1 ? it.sets + ' × ' : ''}${it.m} m`);
-  else if (it.sec) t.push(`${it.sets} × ${it.sec} s`);
-  else if (it.reps) t.push(`${it.sets} × ${it.reps}${/^\d|–/.test(it.reps) && !/pass|rep|each|side|leg/.test(it.reps) ? (e.unit ? ' ' + e.unit : ' reps') : ''}`);
-  else t.push(`${it.sets} set${it.sets > 1 ? 's' : ''}`);
-  if (it.rpe) t.push(`RPE ${it.rpe}`);
+  const t = [targetText(s, it)];
+  if (it.rpe) t.push(`Effort ${it.rpe}/10`);
   if (it.rest) t.push(`Rest ${fmtClock(it.rest)}`);
   if (it.station) t.push(`Station ${it.station}`);
   if (it.optional) t.push('Optional');
@@ -560,11 +572,11 @@ function loadHtml(s, it) {
   if (it.load && typeof it.load === 'object') { const l = stationLoad(it.load); return l ? `<div class="load ${l.missing ? 'warn' : ''}">${l.missing ? h(l.text) : `Load: <b>${h(l.text)}</b>`}</div>` : ''; }
   if (typeof it.load === 'string' && it.load !== 'auto') return `<div class="load">Load: <b>${h(it.load)}</b></div>`;
   if (it.load === 'auto' && (e.track === 'lift')) { const sg = suggestLoad(it, s.week); return `<div class="load">${sg.kg != null ? `Target weight: <b>${h(wLabel(sg.kg))}</b>${DB_EXERCISES.has(it.ex) ? ' <span class="muted">(per dumbbell/kettlebell)</span>' : ''}<br>` : ''}<span class="muted">${h(sg.why)}</span></div>`; }
-  if (e.track === 'bw' && it.ex === 'pull_up') { const sg = suggestLoad(it, s.week); return `<div class="load">Added load: ${sg.kg != null ? `<b>+${h(wLabel(sg.kg))}</b> ` : ''}<span class="muted">${h(sg.kg != null ? sg.why : 'Start with bodyweight or a light belt load you can do for the target reps at RPE ' + it.rpe + '.')}</span></div>`; }
+  if (e.track === 'bw' && it.ex === 'pull_up') { const sg = suggestLoad(it, s.week); return `<div class="load">Added load: ${sg.kg != null ? `<b>+${h(wLabel(sg.kg))}</b> ` : ''}<span class="muted">${h(sg.kg != null ? sg.why : 'Start with bodyweight or a light belt load you can do for the target reps at effort ' + it.rpe + '.')}</span></div>`; }
   if (e.track === 'run') { const g = paceGuide(it); return `<div class="load ${g.missing ? '' : ''}">${h(g.text)}</div>`; }
   return '';
 }
-const FIELD_META = { kg: { l: () => wU(), im: 'decimal' }, reps: { l: () => 'reps', im: 'numeric' }, rpe: { l: () => 'RPE', im: 'decimal' }, km: { l: () => dU(), im: 'decimal' }, m: { l: () => 'm', im: 'decimal' }, time: { l: () => 'time', im: 'decimal' }, hr: { l: () => 'HR', im: 'numeric' }, sec: { l: () => 'sec', im: 'numeric' }, min: { l: () => 'min', im: 'numeric' } };
+const FIELD_META = { kg: { l: () => wU(), im: 'decimal' }, reps: { l: () => 'reps', im: 'numeric' }, rpe: { l: () => 'effort', im: 'decimal' }, km: { l: () => dU(), im: 'decimal' }, m: { l: () => 'm', im: 'decimal' }, time: { l: () => 'time', im: 'decimal' }, hr: { l: () => 'HR', im: 'numeric' }, sec: { l: () => 'sec', im: 'numeric' }, min: { l: () => 'min', im: 'numeric' } };
 function fieldDisplay(f, v) { if (v == null || v === '') return ''; if (f === 'kg') return toW(v); if (f === 'km') return toD(v); if (f === 'time') return fmtClock(v); return v; }
 function placeholderFor(s, it, f, i, sets) {
   const prev = sets[i - 1];
@@ -576,18 +588,20 @@ function placeholderFor(s, it, f, i, sets) {
   if (f === 'sec') return it.sec ?? ''; if (f === 'min') return it.min ?? '';
   return '';
 }
-function itemCard(s, it, log) {
+function itemCard(s, it, log, open) {
   const e = EXERCISES[it.ex]; const fields = TRACK_FIELDS[e.track];
   const entry = log?.items[it.key] || { sets: [], notes: '' };
   const n = Math.max(it.sets || 1, entry.sets.length);
-  const doneN = entry.sets.filter((x) => x && x.done).length;
+  const done = entry.sets.filter((x) => x && x.done);
+  const total = it.sets || 1; const complete = done.length >= total;
   const editable = !!log && (log.status === 'active' || S.overlay?.edit);
-  const open = S.overlay?.openDemo?.has(it.key);
-  let html = `<article class="ex ${doneN >= (it.sets || 1) ? 'complete' : ''}" data-item="${it.key}">
-    <div class="ex-head"><div class="ex-name">${h(e.name)}${doneN ? `<span class="tag ok" style="margin-left:auto">${doneN}/${it.sets || 1}</span>` : ''}</div>
-    <div class="ex-target">${targetTags(s, it)}</div>${loadHtml(s, it)}${it.note ? `<p class="small muted" style="margin:8px 0 0">${h(it.note)}</p>` : ''}
-    <div class="ex-actions"><button class="btn sm" data-demo="${it.key}" aria-expanded="${!!open}">${icon('film')}${open ? 'Hide demo' : 'Demo & technique'}</button></div></div>
-    ${open ? `<div class="demo">${mediaBlock(e)}${exerciseInfo(e)}</div>` : ''}`;
+  const showDemo = S.overlay?.openDemo?.has(it.key);
+  const sub = open ? '' : done.length ? done.map((x) => fmtSetShort(e, x)).join(' · ') : targetText(s, it) + (it.optional ? ' · optional' : '');
+  const badge = complete ? icon('check') : editable && done.length ? `${done.length}/${total}` : '';
+  let html = `<article class="ex ${complete ? 'complete' : ''} ${open ? 'open' : ''}" data-item="${it.key}">
+    <button class="ex-row" data-toggle-item="${it.key}" aria-expanded="${open}"><span class="ex-badge">${badge}</span><span class="grow"><span class="t">${h(e.name)}</span><span class="s">${h(sub)}</span></span>${icon('chev', 'chev')}</button>`;
+  if (!open) return html + `</article>`;
+  html += `<div class="ex-body"><div class="ex-target">${targetTags(s, it)}</div>${loadHtml(s, it)}${it.note ? `<p class="small muted" style="margin:8px 0 0">${h(it.note)}</p>` : ''}</div>`;
   if (editable) {
     html += `<div class="sets">`;
     for (let i = 0; i < n; i++) {
@@ -595,22 +609,21 @@ function itemCard(s, it, log) {
       html += `<div class="set ${st.done ? 'done' : ''}" data-set="${i}"><span class="n">${i + 1}</span><div class="fields">${fields.map((f) => {
         const label = f === 'kg' && e.track === 'bw' ? `+${wU()}` : FIELD_META[f].l();
         return `<div class="fld"><label>${h(label)}</label><input inputmode="${FIELD_META[f].im}" enterkeyhint="next" data-f="${f}" value="${h(fieldDisplay(f, st[f]))}" placeholder="${h(placeholderFor(s, it, f, i, entry.sets))}" aria-label="Set ${i + 1} ${h(label)}"></div>`;
-      }).join('')}</div><button class="chk ${st.done ? 'on' : ''}" data-check="${i}" aria-pressed="${!!st.done}" aria-label="Mark set ${i + 1} complete">${icon('check')}</button></div>`;
+      }).join('')}</div><button class="chk ${st.done ? 'on' : ''}" data-check="${i}" aria-pressed="${!!st.done}" aria-label="Mark set ${i + 1} done">${icon('check')}</button></div>`;
     }
-    html += `</div><div class="ex-foot"><button class="btn sm" data-addset>${icon('plus')}Add set</button><button class="btn sm" data-notes>${entry.notes ? 'Edit notes' : 'Add notes'}</button></div>
-      ${entry.notes || S.overlay?.openNotes?.has(it.key) ? `<div style="padding:0 12px 12px"><textarea class="in" data-notes-in placeholder="Notes (optional)">${h(entry.notes)}</textarea></div>` : ''}`;
-  } else if (log && entry.sets.some((x) => x && x.done)) {
-    html += `<div class="sets small muted" style="padding:0 14px 12px">${entry.sets.filter((x) => x && x.done).map((x) => fmtSetShort(e, x)).join(' · ')}</div>`;
+    html += `</div><p class="hint" style="margin:0 14px 10px">Grey numbers are suggestions. Tap ✓ to log the set as shown${fields.includes('rpe') ? '. Effort is optional (1 = easy, 10 = max)' : ''}.</p>`;
   }
+  html += `<div class="ex-foot"><button class="btn sm" data-demo="${it.key}" aria-expanded="${!!showDemo}">${icon('film')}${showDemo ? 'Hide' : 'How to'}</button>${editable ? `<button class="btn sm" data-addset>${icon('plus')}Set</button><button class="btn sm" data-notes>Note</button>` : ''}</div>
+    ${editable && (entry.notes || S.overlay?.openNotes?.has(it.key)) ? `<div style="padding:0 12px 12px"><textarea class="in" data-notes-in placeholder="Notes (optional)">${h(entry.notes)}</textarea></div>` : ''}
+    ${showDemo ? `<div class="demo">${mediaBlock(e)}${exerciseInfo(e)}</div>` : ''}`;
   return html + `</article>`;
 }
-
 async function startSession(s) {
   const p = S.prog; const futureWeek = !p.beforeStart && s.week > Math.max(p.activeWeek, p.calendarWeek);
   if ((p.beforeStart || futureWeek) && !(await confirmDialog({ title: 'Start a future session?', body: `Week ${s.week} hasn’t been activated yet. You can still log it now — it will be saved under Week ${s.week}.`, ok: 'Start anyway' }))) return;
   const log = { id: s.key, week: s.week, day: s.day, type: s.type, title: s.title, date: sessionDate(s), status: 'active', startedAt: now().toISOString(), items: {}, notes: '', sessionRpe: null };
   await saveLog(log, true); db.persist();
-  S.overlay.openDemo = new Set(); drawOverlay(true);
+  S.overlay.openDemo = new Set(); S.overlay.cur = firstOpenItem(s, log); drawOverlay(true);
 }
 function entryFor(log, key) { return (log.items[key] ||= { sets: [], notes: '' }); }
 function readSetRow(row, it) {
@@ -637,8 +650,11 @@ function toggleSet(row) {
   entry.sets[i] = { ...cur, ...readSetRow(row, it), done: willDone, at: willDone ? now().toISOString() : null };
   for (const k of Object.keys(entry.sets[i])) if (Number.isNaN(entry.sets[i][k])) entry.sets[i][k] = null;
   saveLog(log);
+  let advanced = false;
+  if (willDone && itemDone(it, log)) { const next = firstOpenItem(s, log); if (next && next !== it.key) { S.overlay.cur = next; advanced = true; } }
   if (willDone && it.rest) startRest(it.rest);
   drawOverlay(true);
+  if (advanced) scrollToItem(S.overlay.cur);
 }
 /* rest timer */
 function startRest(sec) {
@@ -664,12 +680,10 @@ function computeSummary(s, log) {
 function summaryHtml(s, log) {
   const sm = log.summary || computeSummary(s, log);
   const dur = log.durationMin ?? (log.finishedAt ? Math.round((new Date(log.finishedAt) - new Date(log.startedAt)) / 60000) : null);
-  let html = `<h2>Workout summary</h2><div class="sum-grid">
-    <div class="stat"><span>Completion</span><b>${sm.pct}<small>%</small></b></div><div class="stat"><span>Duration</span><b>${dur != null ? dur : '—'}<small>min</small></b></div>
-    <div class="stat"><span>Exercises</span><b>${sm.exDone}<small>/${sm.exTotal}</small></b></div><div class="stat"><span>Sets</span><b>${sm.setsN}<small>/${sm.setsPlanned}</small></b></div>
-    <div class="stat"><span>Volume lifted</span><b>${sm.volume ? Math.round(toW(sm.volume)).toLocaleString() : '—'}<small>${sm.volume ? wU() : ''}</small></b></div><div class="stat"><span>Running</span><b>${sm.runKm ? toD(sm.runKm) : '—'}<small>${sm.runKm ? dU() : ''}</small></b></div>
-    <div class="stat"><span>Session RPE</span><b>${log.sessionRpe ?? '—'}</b></div><div class="stat"><span>Finished</span><b style="font-size:16px">${log.finishedAt ? h(formatInTz(new Date(log.finishedAt), S.settings.tz, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })) : '—'}</b></div></div>
-    ${log.notes ? `<h2>Notes</h2><div class="panel">${h(log.notes)}</div>` : ''}<h2>Completed</h2><div class="list">`;
+  let html = `<h2>Summary</h2><div class="sum-grid">
+    <div class="stat"><span>Time</span><b>${dur != null ? dur : '—'}<small>min</small></b></div><div class="stat"><span>Sets</span><b>${sm.setsN}<small>/${sm.setsPlanned}</small></b></div>
+    ${sm.runKm ? `<div class="stat"><span>Running</span><b>${toD(sm.runKm)}<small>${dU()}</small></b></div>` : `<div class="stat"><span>Lifted</span><b>${sm.volume ? Math.round(toW(sm.volume)).toLocaleString() : '—'}<small>${sm.volume ? wU() : ''}</small></b></div>`}<div class="stat"><span>How hard</span><b>${log.sessionRpe ?? '—'}<small>${log.sessionRpe ? '/10' : ''}</small></b></div></div>
+    ${log.notes ? `<h2>Notes</h2><div class="panel">${h(log.notes)}</div>` : ''}<h2>What you did</h2><div class="list">`;
   for (const it of sessionItems(s)) {
     const e = EXERCISES[it.ex]; const sets = (log.items[it.key]?.sets || []).filter((x) => x && x.done);
     html += `<div class="li"><div class="badge ${sets.length ? 'done' : ''}">${sets.length ? icon('check') : '–'}</div><div class="grow"><div class="t">${h(e.name)}</div><div class="s">${sets.length ? sets.map((x) => fmtSetShort(e, x)).join(' · ') : 'Not logged'}${log.items[it.key]?.notes ? ` · ${h(log.items[it.key].notes)}` : ''}</div></div></div>`;
@@ -682,8 +696,8 @@ function finishSheet() {
   const hasRun = sessionItems(s).some((it) => EXERCISES[it.ex].track === 'run' && (log.items[it.key]?.sets || []).some((x) => x && x.done));
   let rpe = log.sessionRpe;
   sheet(`<h2 style="margin-top:4px">${S.overlay.edit ? 'Save changes' : 'Finish workout'}</h2>
-    <p class="muted">${sm.setsN}/${sm.setsPlanned} sets · ${sm.pct}% complete${sm.pct < 100 ? ' — that’s fine, partial sessions are saved too.' : '.'}</p>
-    <label class="f"><span>Session RPE (how hard was the whole session?)</span></label><div class="rpe-row" id="rpe">${Array.from({ length: 10 }, (_, i) => `<button class="${rpe === i + 1 ? 'sel' : ''}" data-r="${i + 1}">${i + 1}</button>`).join('')}</div>
+    <p class="muted">${sm.setsN}/${sm.setsPlanned} sets · ${sm.pct}% complete${sm.pct < 100 ? ' — that’s fine, it still counts.' : '.'}</p>
+    <label class="f"><span>How hard was it overall? (1 = very easy, 10 = all-out)</span></label><div class="rpe-row" id="rpe">${Array.from({ length: 10 }, (_, i) => `<button class="${rpe === i + 1 ? 'sel' : ''}" data-r="${i + 1}">${i + 1}</button>`).join('')}</div>
     <div class="spacer"></div><label class="f"><span>Duration (min)</span><input class="in" inputmode="numeric" id="fin-dur" value="${log.durationMin ?? mins}"></label>
     <div class="spacer"></div><label class="f"><span>Notes</span><textarea class="in" id="fin-notes" placeholder="How did it feel? Sleep, soreness, anything notable">${h(log.notes || '')}</textarea></label>
     ${hasRun ? '<div class="spacer"></div><div class="row between"><span class="small">Add this session’s running to the run log</span><label class="switch"><input type="checkbox" id="fin-run" checked><i></i></label></div>' : ''}
@@ -753,7 +767,7 @@ function runForm() {
     <label class="f"><span>Distance (${dU()})</span><input class="in" inputmode="decimal" id="r-km"></label>
     <label class="f"><span>Duration (h:mm:ss)</span><input class="in" inputmode="decimal" id="r-dur" placeholder="e.g. 32:10"></label>
     <label class="f"><span>Avg heart rate</span><input class="in" inputmode="numeric" id="r-hr" placeholder="optional"></label>
-    <label class="f"><span>RPE (1–10)</span><input class="in" inputmode="decimal" id="r-rpe" placeholder="optional"></label></div>
+    <label class="f"><span>Effort (1–10)</span><input class="in" inputmode="decimal" id="r-rpe" placeholder="optional"></label></div>
     <div class="spacer"></div><label class="f"><span>Interval structure</span><input class="in" id="r-int" placeholder="e.g. 5 × 800 m / 2:00 — splits 3:20, 3:18…"></label>
     <div class="spacer"></div><label class="f"><span>Notes</span><input class="in" id="r-notes"></label>
     <p class="hint" id="r-pace">Pace: —</p>
@@ -807,7 +821,9 @@ document.addEventListener('click', async (e) => {
   const t = e.target.closest('button, [data-open-session], label[for]'); if (!t) return;
   if (t.dataset.tab) return go(t.dataset.tab);
   if (t.dataset.go) return go(t.dataset.go);
+  if (t.dataset.startSession) { openSession(t.dataset.startSession); return startSession(S.overlay.s); }
   if (t.dataset.openSession) return openSession(t.dataset.openSession);
+  if (t.hasAttribute('data-hide-setup')) { S.settings.setupHidden = true; await saveSettings(); return render(); }
   if (t.dataset.week) { S.planWeek = Number(t.dataset.week); render(); $('.chip.sel')?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' }); return; }
   if (t.dataset.ptab) { S.progressTab = t.dataset.ptab; return render(); }
   if (t.dataset.libcat) { S.libCat = t.dataset.libcat; return render(); }
@@ -826,7 +842,8 @@ document.addEventListener('click', async (e) => {
   if (t.hasAttribute('data-ov-close')) return closeOverlay();
   if (t.id === 'start') return startSession(S.overlay.s);
   if (t.id === 'finish') return finishSheet();
-  if (t.id === 'edit-log') { S.overlay.edit = true; S.overlay.openDemo = new Set(); return drawOverlay(); }
+  if (t.id === 'edit-log') { S.overlay.edit = true; S.overlay.openDemo = new Set(); S.overlay.cur = undefined; return drawOverlay(); }
+  if (t.dataset.toggleItem) { const k = t.dataset.toggleItem; S.overlay.cur = S.overlay.cur === k ? null : k; drawOverlay(true); if (S.overlay.cur) scrollToItem(k); return; }
   if (t.dataset.demo) { const set = (S.overlay.openDemo ||= new Set()); set.has(t.dataset.demo) ? set.delete(t.dataset.demo) : set.add(t.dataset.demo); return drawOverlay(true); }
   if (t.dataset.check != null) return toggleSet(t.closest('.set'));
   if (t.hasAttribute('data-addset')) { const card = t.closest('[data-item]'); const log = logOf(S.overlay.s); const it = sessionItems(S.overlay.s).find((x) => x.key === card.dataset.item); const en = entryFor(log, card.dataset.item); const n = Math.max(it.sets || 1, en.sets.length); en.sets[n] = en.sets[n] || {}; saveLog(log); return drawOverlay(true); }
@@ -847,8 +864,9 @@ document.addEventListener('change', async (e) => {
     if (t.dataset.set === 'startISO' && new Date(v + 'T12:00:00Z').getUTCDay() !== 1) toast('Heads-up: training start is not a Monday', 'Weeks always activate on Monday 9:00 AM.');
     st[t.dataset.set] = v; await saveSettings(); if (['startISO', 'weekMode', 'manualWeek'].includes(t.dataset.set)) { S.lastWeekSeen = null; await checkWeekTransition(true); } return render();
   }
-  if (t.dataset.setn) { const v = num(t.value); if (v == null) return render(); st[t.dataset.setn] = v; await saveSettings(); return toast('Saved'); }
-  if (t.dataset.setw) { const v = fromW(num(t.value)); if (v == null) return render(); st[t.dataset.setw] = Math.round(v * 10) / 10; await saveSettings(); return toast('Saved'); }
+  if (t.dataset.bfStart != null) { const m = t.value.match(/(\d+(?:[.,]\d+)?)(?:\s*[-–]\s*(\d+(?:[.,]\d+)?))?/); if (!t.value.trim()) { st.startBfLow = st.startBfHigh = null; } else if (!m) { toast('Use a number like 16 or a range like 16-17'); return render(); } else { st.startBfLow = num(m[1]); st.startBfHigh = num(m[2] ?? m[1]); } await saveSettings(); return toast('Saved'); }
+  if (t.dataset.setn) { const v = num(t.value); if (v == null && t.value.trim()) return render(); st[t.dataset.setn] = v; await saveSettings(); return toast('Saved'); }
+  if (t.dataset.setw) { const v = fromW(num(t.value)); if (v == null && t.value.trim()) return render(); st[t.dataset.setw] = v == null ? null : Math.round(v * 10) / 10; await saveSettings(); return toast('Saved'); }
   if (t.dataset.load) { const cat = st.category; const v = fromW(num(t.value)); (st.customLoads[cat] ||= {}); if (v == null) delete st.customLoads[cat][t.dataset.load]; else st.customLoads[cat][t.dataset.load] = Math.round(v * 10) / 10; await saveSettings(); return toast('Load saved'); }
   if (t.dataset.exw) { const v = fromW(num(t.value)); if (v == null) delete st.exerciseWeights[t.dataset.exw]; else st.exerciseWeights[t.dataset.exw] = Math.round(v * 10) / 10; await saveSettings(); return toast('Saved'); }
   if (t.dataset.baseTime) { const v = parseClock(t.value); if (t.value.trim() && v == null) { toast('Use mm:ss or h:mm:ss'); return render(); } st.baseline[t.dataset.baseTime] = v; await saveSettings(); toast('Baseline saved'); return render(); }
